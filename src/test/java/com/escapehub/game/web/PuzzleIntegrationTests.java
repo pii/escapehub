@@ -31,12 +31,12 @@ import com.escapehub.user.PlayerId;
 import com.escapehub.user.application.PlayerService;
 
 /**
- * Ο μηχανισμός γρίφων (#35) με πραγματική PostgreSQL και την αποστολή {@code villa-diodati}. Ο τύπος
- * {@code SEQUENCE} είναι η απλή υλοποίηση του {@link TestPuzzleHandlers}, ο {@code TEXT_ANSWER} είναι ο
- * πραγματικός (#36). Ο τύπος {@code COOPERATIVE} δεν έχει υλοποίηση εδώ, για να ελεγχθεί ο «μη διαθέσιμος» τύπος.
+ * Ο μηχανισμός γρίφων (#35) με πραγματική PostgreSQL, την αποστολή {@code villa-diodati} και τους πραγματικούς
+ * τύπους {@code TEXT_ANSWER} (#36) και {@code SEQUENCE} (#37). Ο τύπος {@code COOPERATIVE} δεν έχει ακόμη
+ * υλοποίηση, για να ελεγχθεί ο «μη διαθέσιμος» τύπος.
  */
 @IntegrationTest
-@Import({ TestPlayerConfiguration.class, TestPuzzleHandlers.class })
+@Import(TestPlayerConfiguration.class)
 class PuzzleIntegrationTests {
 
 	@Autowired
@@ -80,7 +80,7 @@ class PuzzleIntegrationTests {
 	void lockedPuzzleRejectsDirectAttemptWithoutChangingState() {
 		Game game = game(2);
 
-		assertThat(attempt(game.creator(), game, "restore-letter", "{\"action\": \"step\"}"))
+		assertThat(attempt(game.creator(), game, "restore-letter", "{\"action\": \"uv-lamp\"}"))
 			.hasStatus(HttpStatus.CONFLICT);
 
 		assertThat(attempts(game)).isZero();
@@ -93,15 +93,16 @@ class PuzzleIntegrationTests {
 		evidence.examine(game.creator(), game.id(), "sealed-letter");
 
 		AttemptResult first = puzzles.attempt(game.creator(), game.id(), "restore-letter",
-				PuzzleInput.action("step"));
+				PuzzleInput.action("uv-lamp"));
 		assertThat(first.result()).isEqualTo(AttemptOutcome.Result.PROGRESS);
 		assertThat(first.puzzle().status()).isEqualTo(PuzzleStatus.OPEN);
-		assertThat(first.puzzle().progress()).isEqualTo("step");
+		assertThat(first.puzzle().progress()).isEqualTo("uv-lamp");
 
-		AttemptResult second = puzzles.attempt(game.member(), game.id(), "restore-letter",
-				PuzzleInput.action("step"));
-		assertThat(second.result()).isEqualTo(AttemptOutcome.Result.SOLVED);
-		assertThat(second.revealed()).containsExactly("letter-1816");
+		puzzles.attempt(game.creator(), game.id(), "restore-letter", PuzzleInput.action("seal"));
+		AttemptResult last = puzzles.attempt(game.member(), game.id(), "restore-letter",
+				PuzzleInput.action("postscript"));
+		assertThat(last.result()).isEqualTo(AttemptOutcome.Result.SOLVED);
+		assertThat(last.revealed()).containsExactly("letter-1816");
 
 		assertThat(journal.entry(game.id(), "letter-1816")).map(JournalEntry::addedBy).contains(game.member());
 		assertThat(status(game, "restore-letter")).isEqualTo(PuzzleStatus.SOLVED);
@@ -140,17 +141,17 @@ class PuzzleIntegrationTests {
 	void progressSurvivesAndIsSharedByTheTeam() {
 		Game game = game(6);
 		evidence.examine(game.creator(), game.id(), "sealed-letter");
-		puzzles.attempt(game.creator(), game.id(), "restore-letter", PuzzleInput.action("step"));
+		puzzles.attempt(game.creator(), game.id(), "restore-letter", PuzzleInput.action("uv-lamp"));
 
 		String sql = "select progress from puzzle_state where playthrough_id = ? "
 				+ "and puzzle_id = 'restore-letter'";
 		String stored = jdbc.queryForObject(sql, String.class, game.id().value());
-		assertThat(stored).isEqualTo("step");
+		assertThat(stored).isEqualTo("uv-lamp");
 		assertThat(puzzles.puzzles(game.member(), game.id()))
 			.filteredOn(puzzle -> puzzle.id().equals("restore-letter"))
 			.singleElement()
 			.extracting(PuzzleView::progress)
-			.isEqualTo("step");
+			.isEqualTo("uv-lamp");
 	}
 
 	@Test
@@ -176,7 +177,7 @@ class PuzzleIntegrationTests {
 
 		assertThat(get(outsider, "/api/playthroughs/" + game.id().value() + "/puzzles"))
 			.hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(attempt(outsider, game, "restore-letter", "{\"action\": \"step\"}"))
+		assertThat(attempt(outsider, game, "restore-letter", "{\"action\": \"uv-lamp\"}"))
 			.hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(attempt(game.creator(), game, "no-such-puzzle", "{}")).hasStatus(HttpStatus.NOT_FOUND);
 	}

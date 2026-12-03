@@ -54,11 +54,13 @@
 				<th:block th:if="${puzzle.isOpen() and playthrough.completedAt() == null}">
 					<p th:if="${puzzle.prompt()}" th:text="${puzzle.prompt()}">Ερώτηση του γρίφου</p>
 					<p class="hint" th:unless="${puzzle.supported()}">Αυτός ο τύπος γρίφου δεν είναι ακόμη διαθέσιμος.</p>
+					<!--/* Το th:case θέλει δικό του block: στο ίδιο στοιχείο το th:replace εκτελείται πρώτο και θα έβαζε
+						 τις φόρμες όλων των τύπων κάτω από κάθε γρίφο. */-->
 					<th:block th:if="${puzzle.supported()}" th:switch="${puzzle.type().name()}">
-						<div th:case="'TEXT_ANSWER'" th:replace="~{game/puzzle/text_answer :: form(${playthrough}, ${puzzle})}"></div>
-						<div th:case="'SEQUENCE'" th:replace="~{game/puzzle/sequence :: form(${playthrough}, ${puzzle})}"></div>
-						<div th:case="'COOPERATIVE'" th:replace="~{game/puzzle/cooperative :: form(${playthrough}, ${puzzle})}"></div>
-						<div th:case="'COMBINATION'" th:replace="~{game/puzzle/combination :: form(${playthrough}, ${puzzle})}"></div>
+						<th:block th:case="'TEXT_ANSWER'"><th:block th:replace="~{game/puzzle/text_answer :: form(${playthrough}, ${puzzle})}"></th:block></th:block>
+						<th:block th:case="'SEQUENCE'"><th:block th:replace="~{game/puzzle/sequence :: form(${playthrough}, ${puzzle})}"></th:block></th:block>
+						<th:block th:case="'COOPERATIVE'"><th:block th:replace="~{game/puzzle/cooperative :: form(${playthrough}, ${puzzle})}"></th:block></th:block>
+						<th:block th:case="'COMBINATION'"><th:block th:replace="~{game/puzzle/combination :: form(${playthrough}, ${puzzle})}"></th:block></th:block>
 					</th:block>
 				</th:block>
 			</div>

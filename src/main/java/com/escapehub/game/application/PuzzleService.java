@@ -8,13 +8,19 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import com.escapehub.common.BadRequestException;
 import com.escapehub.common.ConflictException;
 import com.escapehub.common.NotFoundException;
 import com.escapehub.game.PlaythroughId;
 import com.escapehub.game.domain.AttemptOutcome;
+import com.escapehub.game.domain.InvalidAttemptException;
 import com.escapehub.game.domain.PuzzleHandler;
 import com.escapehub.game.domain.PuzzleInput;
 import com.escapehub.game.domain.PuzzleRules;
@@ -59,6 +65,8 @@ public class PuzzleService {
 
 	static final String PROGRESS_MESSAGE = "Σωστό βήμα. Συνέχισε.";
 
+	static final int MAX_TRIES = 3;
+
 	private final PlaythroughService playthroughs;
 
 	private final MissionCatalog missions;
@@ -71,9 +79,12 @@ public class PuzzleService {
 
 	private final ObjectProvider<PuzzleHandler> handlers;
 
+	private final TransactionTemplate transactions;
+
 	public PuzzleService(PlaythroughService playthroughs, MissionCatalog missions, JournalService journal,
 			PuzzleStateRepository states, PuzzleAttemptRepository attempts,
-			ObjectProvider<PuzzleHandler> handlers) {
+			ObjectProvider<PuzzleHandler> handlers, PlatformTransactionManager transactionManager) {
+		this.transactions = new TransactionTemplate(transactionManager);
 		this.playthroughs = playthroughs;
 		this.missions = missions;
 		this.journal = journal;
@@ -91,10 +102,10 @@ public class PuzzleService {
 		Mission mission = missions.get(playthrough.missionId());
 		Set<String> inJournal = journalIds(id);
 		Map<String, PuzzleStateEntity> byPuzzle = statesOf(id);
-		Set<PuzzleType> supported = handlersByType().keySet();
+		Map<PuzzleType, PuzzleHandler> available = handlersByType();
 		return mission.puzzles()
 			.stream()
-			.map(puzzle -> view(mission, puzzle, inJournal, byPuzzle, supported))
+			.map(puzzle -> view(mission, puzzle, inJournal, byPuzzle, available))
 			.toList();
 	}
 
@@ -103,11 +114,27 @@ public class PuzzleService {
 	 *
 	 * @throws com.escapehub.common.ForbiddenException αν ο παίκτης δεν είναι μέλος της ομάδας
 	 * @throws NotFoundException αν ο γρίφος δεν υπάρχει στην αποστολή
+	 * @throws BadRequestException αν η απόπειρα δεν είναι έγκυρη για τον γρίφο (π.χ. άγνωστη ενέργεια)
 	 * @throws ConflictException αν η αποστολή ολοκληρώθηκε, ο γρίφος είναι κλειδωμένος ή λυμένος, ή ο τύπος του
 	 *     δεν υποστηρίζεται ακόμη
 	 */
-	@Transactional
 	public AttemptResult attempt(PlayerId player, PlaythroughId id, String puzzleId, PuzzleInput input) {
+		// Δύο μέλη που κάνουν απόπειρα στον ίδιο γρίφο την ίδια στιγμή συγκρούονται στο version ή στο μοναδικό
+		// κλειδί του puzzle_state. Η απόπειρα που έχασε ξαναγίνεται σε νέα συναλλαγή, με την κατάσταση που
+		// άφησε η άλλη. Μετά από MAX_TRIES συγκρούσεις απαντά 409 (GlobalExceptionHandler).
+		for (int tries = 1;; tries++) {
+			try {
+				return transactions.execute(status -> attemptOnce(player, id, puzzleId, input));
+			}
+			catch (OptimisticLockingFailureException | DataIntegrityViolationException ex) {
+				if (tries >= MAX_TRIES) {
+					throw ex;
+				}
+			}
+		}
+	}
+
+	private AttemptResult attemptOnce(PlayerId player, PlaythroughId id, String puzzleId, PuzzleInput input) {
 		PlaythroughDetails playthrough = playthroughs.details(player, id);
 		if (playthrough.completedAt() != null) {
 			throw new ConflictException(COMPLETED);
@@ -129,8 +156,14 @@ public class PuzzleService {
 		}
 
 		PuzzleStateEntity state = byPuzzle.getOrDefault(puzzleId, new PuzzleStateEntity(id.value(), puzzleId));
-		AttemptOutcome outcome = handler.attempt(puzzle, state.getProgress(), player,
-				(input != null) ? input : new PuzzleInput(null, null, Map.of()));
+		AttemptOutcome outcome;
+		try {
+			outcome = handler.attempt(puzzle, state.getProgress(), player,
+					(input != null) ? input : new PuzzleInput(null, null, Map.of()));
+		}
+		catch (InvalidAttemptException ex) {
+			throw new BadRequestException(ex.getMessage());
+		}
 		Instant now = Instant.now();
 		String result = outcome.result().name();
 		attempts.save(new PuzzleAttemptEntity(id.value(), puzzleId, player.value(), result, now));
@@ -149,14 +182,14 @@ public class PuzzleService {
 			byPuzzle.put(puzzleId, states.saveAndFlush(state));
 		}
 
-		PuzzleView view = view(mission, puzzle, journalIds(id), byPuzzle, available.keySet());
+		PuzzleView view = view(mission, puzzle, journalIds(id), byPuzzle, available);
 		List<String> revealed = solved ? puzzle.reveals() : List.of();
 		return new AttemptResult(view, outcome.result(), messageOf(outcome), revealed,
 				solved && puzzle.completesMission());
 	}
 
 	private PuzzleView view(Mission mission, Puzzle puzzle, Set<String> inJournal,
-			Map<String, PuzzleStateEntity> byPuzzle, Set<PuzzleType> supported) {
+			Map<String, PuzzleStateEntity> byPuzzle, Map<PuzzleType, PuzzleHandler> available) {
 		PuzzleStatus status = PuzzleRules.status(puzzle, inJournal, solvedIds(byPuzzle));
 		PuzzleStateEntity state = byPuzzle.get(puzzle.id());
 		String pathTitle = mission.paths()
@@ -166,10 +199,12 @@ public class PuzzleService {
 			.findFirst()
 			.orElse("");
 		String progress = (state != null) ? state.getProgress() : null;
+		PuzzleHandler handler = available.get(puzzle.type());
+		List<String> described = (handler != null) ? handler.progressDescription(puzzle, progress) : List.of();
 		return new PuzzleView(puzzle.id(), puzzle.title(), puzzle.prompt(), puzzle.path(), pathTitle,
 				puzzle.type(), status, puzzle.actions(), puzzle.fields(),
 				puzzle.contributors(), progress, puzzle.completesMission(),
-				supported.contains(puzzle.type()));
+				handler != null, described);
 	}
 
 	private Set<String> journalIds(PlaythroughId id) {

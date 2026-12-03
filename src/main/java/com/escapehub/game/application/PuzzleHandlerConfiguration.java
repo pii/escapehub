@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.escapehub.game.domain.PuzzleHandler;
+import com.escapehub.game.domain.SequenceHandler;
 import com.escapehub.game.domain.TextAnswerHandler;
 
 /**
@@ -29,6 +30,14 @@ class PuzzleHandlerConfiguration {
 	@Bean
 	PuzzleHandler textAnswerHandler() {
 		return new TextAnswerHandler();
+	}
+
+	/**
+	 * Γρίφοι με ενέργειες σε συγκεκριμένη σειρά (#37).
+	 */
+	@Bean
+	PuzzleHandler sequenceHandler() {
+		return new SequenceHandler();
 	}
 
 }

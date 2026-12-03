@@ -54,7 +54,7 @@
 | `POST /api/playthroughs/{id}/journal` | Προσθήκη στοιχείου (JSON `{"evidenceId": "..."}`). 201 για νέο, 200 αν υπάρχει ήδη, 409 αν δεν έχει αποκαλυφθεί. |
 | `POST /playthroughs/{id}/puzzles/{puzzleId}/attempts` | Απόπειρα σε γρίφο από τη σελίδα της αποστολής |
 | `GET /api/playthroughs/{id}/puzzles` | Οι γρίφοι με την κατάστασή τους (`LOCKED`, `OPEN`, `SOLVED`) και την πρόοδο της ομάδας, χωρίς τις απαντήσεις. 403 για όσους δεν είναι μέλη. |
-| `POST /api/playthroughs/{id}/puzzles/{puzzleId}/attempts` | Απόπειρα (JSON `{"answer": "...", "action": "...", "fields": {...}}`). Απαντά με το αποτέλεσμα (`SOLVED`, `INCORRECT`, `PROGRESS`) και τα στοιχεία που μπήκαν στο ημερολόγιο. 404 για άγνωστο γρίφο, 409 για κλειδωμένο ή λυμένο γρίφο ή τύπο που δεν υλοποιήθηκε ακόμη. |
+| `POST /api/playthroughs/{id}/puzzles/{puzzleId}/attempts` | Απόπειρα (JSON `{"answer": "...", "action": "...", "fields": {...}}`). Απαντά με το αποτέλεσμα (`SOLVED`, `INCORRECT`, `PROGRESS`) και τα στοιχεία που μπήκαν στο ημερολόγιο. 400 για απόπειρα που δεν ταιριάζει στον γρίφο (π.χ. άγνωστη ενέργεια), 404 για άγνωστο γρίφο, 409 για κλειδωμένο ή λυμένο γρίφο ή τύπο που δεν υλοποιήθηκε ακόμη. |
 | `GET /api/hello?name=...` | Δοκιμαστικό endpoint του skeleton |
 | `GET /swagger-ui.html` | Τεκμηρίωση του REST API (Swagger UI) |
 | `GET /v3/api-docs` | Η περιγραφή OpenAPI του `/api/**` σε JSON |

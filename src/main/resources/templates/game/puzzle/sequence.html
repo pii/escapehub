@@ -1,16 +1,22 @@
 <!DOCTYPE html>
 <!--
-  Η φόρμα για γρίφους SEQUENCE. Τη συμπληρώνει το #37.
-  Η φόρμα στέλνει POST στο /playthroughs/{id}/puzzles/{puzzleId}/attempts με τα πεδία:
-  answer, action, και field.<id> για τα πεδία ενός γρίφου COMBINATION (δες PuzzleInput).
-  Η απλή φόρμα παρακάτω είναι αφετηρία και μπορεί να αλλάξει.
+  Η φόρμα για γρίφους SEQUENCE (#37): ένα κουμπί ανά ενέργεια, με τη σειρά του αρχείου της αποστολής (όχι τη σωστή),
+  και τα βήματα που έχει κάνει ήδη η ομάδα.
+  Κάθε κουμπί στέλνει POST στο /playthroughs/{id}/puzzles/{puzzleId}/attempts με το πεδίο action.
 -->
 <html lang="el" xmlns:th="http://www.thymeleaf.org">
 <body>
-<form th:fragment="form(playthrough, puzzle)" class="puzzle-form" method="post"
-	  th:action="@{/playthroughs/{id}/puzzles/{puzzleId}/attempts(id=${playthrough.id().value()}, puzzleId=${puzzle.id()})}">
+<div th:fragment="form(playthrough, puzzle)" class="sequence">
+	<p class="hint" th:if="${puzzle.progressDescription().isEmpty()}">Δεν έχει γίνει ακόμη κανένα βήμα.</p>
+	<p class="hint" th:unless="${puzzle.progressDescription().isEmpty()}">Βήματα που έγιναν:</p>
+	<ol class="sequence-steps" th:unless="${puzzle.progressDescription().isEmpty()}">
+		<li th:each="step : ${puzzle.progressDescription()}" th:text="${step}">Λάμπα UV</li>
+	</ol>
+	<form class="puzzle-form" method="post"
+		  th:action="@{/playthroughs/{id}/puzzles/{puzzleId}/attempts(id=${playthrough.id().value()}, puzzleId=${puzzle.id()})}">
 		<button type="submit" name="action" th:each="action : ${puzzle.actions()}" th:value="${action.id()}"
 				th:text="${action.title()}">Ενέργεια</button>
-</form>
+	</form>
+</div>
 </body>
 </html>

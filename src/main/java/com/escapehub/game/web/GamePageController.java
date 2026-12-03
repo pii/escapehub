@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.escapehub.common.BadRequestException;
 import com.escapehub.common.ConflictException;
 import com.escapehub.common.ForbiddenException;
 import com.escapehub.common.NotFoundException;
@@ -173,7 +174,7 @@ class GamePageController {
 			boolean incorrect = result.result() == AttemptOutcome.Result.INCORRECT;
 			redirect.addFlashAttribute(incorrect ? "error" : "message", result.message());
 		}
-		catch (ConflictException ex) {
+		catch (ConflictException | BadRequestException ex) {
 			redirect.addFlashAttribute("error", ex.getMessage());
 		}
 		return "redirect:/playthroughs/" + id;
