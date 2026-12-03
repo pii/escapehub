@@ -31,9 +31,9 @@ import com.escapehub.user.PlayerId;
 import com.escapehub.user.application.PlayerService;
 
 /**
- * Ο μηχανισμός γρίφων (#35) με πραγματική PostgreSQL και την αποστολή {@code villa-diodati}. Οι τύποι
- * {@code SEQUENCE} και {@code TEXT_ANSWER} είναι οι απλές υλοποιήσεις του {@link TestPuzzleHandlers}. Ο τύπος
- * {@code COOPERATIVE} δεν έχει υλοποίηση εδώ, για να ελεγχθεί ο «μη διαθέσιμος» τύπος.
+ * Ο μηχανισμός γρίφων (#35) με πραγματική PostgreSQL και την αποστολή {@code villa-diodati}. Ο τύπος
+ * {@code SEQUENCE} είναι η απλή υλοποίηση του {@link TestPuzzleHandlers}, ο {@code TEXT_ANSWER} είναι ο
+ * πραγματικός (#36). Ο τύπος {@code COOPERATIVE} δεν έχει υλοποίηση εδώ, για να ελεγχθεί ο «μη διαθέσιμος» τύπος.
  */
 @IntegrationTest
 @Import({ TestPlayerConfiguration.class, TestPuzzleHandlers.class })
@@ -112,12 +112,12 @@ class PuzzleIntegrationTests {
 	void solvedPuzzleRejectsFurtherAttempts() {
 		Game game = game(4);
 		evidence.examine(game.creator(), game.id(), "book-spine");
-		puzzles.attempt(game.creator(), game.id(), "book-title", PuzzleInput.answer("σωστό"));
+		puzzles.attempt(game.creator(), game.id(), "book-title", PuzzleInput.answer("Frankenstein"));
 
 		assertThatThrownBy(() -> puzzles.attempt(game.creator(), game.id(), "book-title",
-				PuzzleInput.answer("σωστό")))
+				PuzzleInput.answer("Frankenstein")))
 			.isInstanceOf(ConflictException.class);
-		assertThat(attempt(game.member(), game, "book-title", "{\"answer\": \"σωστό\"}"))
+		assertThat(attempt(game.member(), game, "book-title", "{\"answer\": \"Frankenstein\"}"))
 			.hasStatus(HttpStatus.CONFLICT);
 	}
 
@@ -208,7 +208,7 @@ class PuzzleIntegrationTests {
 		assertThat(mvc.post()
 			.uri("/playthroughs/" + game.id().value() + "/puzzles/book-title/attempts")
 			.header(TestPlayerConfiguration.HEADER, String.valueOf(game.creator().value()))
-			.param("answer", "σωστό"))
+			.param("answer", "Frankenstein"))
 			.hasStatus(HttpStatus.FOUND)
 			.hasRedirectedUrl("/playthroughs/" + game.id().value());
 		assertThat(status(game, "book-title")).isEqualTo(PuzzleStatus.SOLVED);

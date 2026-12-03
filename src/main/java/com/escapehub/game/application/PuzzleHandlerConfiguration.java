@@ -1,6 +1,10 @@
 package com.escapehub.game.application;
 
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import com.escapehub.game.domain.PuzzleHandler;
+import com.escapehub.game.domain.TextAnswerHandler;
 
 /**
  * Εδώ δηλώνονται ως beans οι υλοποιήσεις των τύπων γρίφων ({@link com.escapehub.game.domain.PuzzleHandler}),
@@ -18,5 +22,13 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 class PuzzleHandlerConfiguration {
+
+	/**
+	 * Γρίφοι με απάντηση κειμένου (#36).
+	 */
+	@Bean
+	PuzzleHandler textAnswerHandler() {
+		return new TextAnswerHandler();
+	}
 
 }
