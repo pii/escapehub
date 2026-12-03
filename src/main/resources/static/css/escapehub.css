@@ -276,3 +276,41 @@ select {
 	display: flex;
 	flex-direction: column;
 }
+/* Γρίφοι (#35) */
+
+.puzzle {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	width: 100%;
+}
+
+.badge {
+	align-self: flex-start;
+	padding: 0.1rem 0.6rem;
+	font-size: 0.8rem;
+	font-weight: 600;
+	border-radius: 999px;
+	background: var(--border);
+}
+
+.puzzles .open .badge {
+	color: #ffffff;
+	background: var(--accent);
+}
+
+.puzzles .solved .badge {
+	color: var(--ok-text);
+	background: var(--ok-bg);
+}
+
+.puzzles .locked {
+	opacity: 0.6;
+}
+
+.puzzle-form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+}

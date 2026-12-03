@@ -43,6 +43,28 @@
 		</li>
 	</ul>
 
+	<h2>Γρίφοι</h2>
+	<p class="hint">Ένας γρίφος ανοίγει όταν η ομάδα έχει στο ημερολόγιο τα στοιχεία που χρειάζεται.</p>
+	<ul class="items puzzles">
+		<li th:each="puzzle : ${puzzles}" th:classappend="${#strings.toLowerCase(puzzle.status().name())}">
+			<div class="puzzle">
+				<strong th:text="${puzzle.title()}">Αποκατάσταση της επιστολής</strong>
+				<span class="hint" th:text="${puzzle.pathTitle()}">Η επιστολή</span>
+				<span class="badge" th:text="${puzzle.status().label()}">Ανοιχτός</span>
+				<th:block th:if="${puzzle.isOpen() and playthrough.completedAt() == null}">
+					<p th:if="${puzzle.prompt()}" th:text="${puzzle.prompt()}">Ερώτηση του γρίφου</p>
+					<p class="hint" th:unless="${puzzle.supported()}">Αυτός ο τύπος γρίφου δεν είναι ακόμη διαθέσιμος.</p>
+					<th:block th:if="${puzzle.supported()}" th:switch="${puzzle.type().name()}">
+						<div th:case="'TEXT_ANSWER'" th:replace="~{game/puzzle/text_answer :: form(${playthrough}, ${puzzle})}"></div>
+						<div th:case="'SEQUENCE'" th:replace="~{game/puzzle/sequence :: form(${playthrough}, ${puzzle})}"></div>
+						<div th:case="'COOPERATIVE'" th:replace="~{game/puzzle/cooperative :: form(${playthrough}, ${puzzle})}"></div>
+						<div th:case="'COMBINATION'" th:replace="~{game/puzzle/combination :: form(${playthrough}, ${puzzle})}"></div>
+					</th:block>
+				</th:block>
+			</div>
+		</li>
+	</ul>
+
 	<h2>Ημερολόγιο</h2>
 	<p class="hint">Τα νεότερα πρώτα. Ανανέωσε τη σελίδα για να δεις τι βρήκαν οι συμπαίκτες σου.</p>
 	<p th:if="${#lists.isEmpty(journal)}">Το ημερολόγιο είναι ακόμη άδειο.</p>

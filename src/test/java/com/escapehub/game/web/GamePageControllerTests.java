@@ -1,6 +1,8 @@
 package com.escapehub.game.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -17,6 +19,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import com.escapehub.common.ConflictException;
 import com.escapehub.common.ForbiddenException;
 import com.escapehub.game.PlaythroughId;
+import com.escapehub.game.application.AttemptResult;
 import com.escapehub.game.application.CatalogEntry;
 import com.escapehub.game.application.EvidenceService;
 import com.escapehub.game.application.ExaminableEvidence;
@@ -24,9 +27,14 @@ import com.escapehub.game.application.ExamineResult;
 import com.escapehub.game.application.JournalItem;
 import com.escapehub.game.application.PlaythroughDetails;
 import com.escapehub.game.application.PlaythroughService;
+import com.escapehub.game.application.PuzzleService;
+import com.escapehub.game.application.PuzzleView;
 import com.escapehub.game.application.StartResult;
+import com.escapehub.game.domain.AttemptOutcome;
 import com.escapehub.game.domain.MissionStatus;
+import com.escapehub.game.domain.PuzzleStatus;
 import com.escapehub.mission.domain.MissionPath;
+import com.escapehub.mission.domain.PuzzleType;
 import com.escapehub.support.TestPlayerConfiguration;
 import com.escapehub.team.TeamId;
 import com.escapehub.team.TeamRole;
@@ -58,6 +66,9 @@ class GamePageControllerTests {
 
 	@MockitoBean
 	private EvidenceService evidence;
+
+	@MockitoBean
+	private PuzzleService puzzles;
 
 	@Test
 	void playthroughPageShowsObjectsToExamineAndJournalNewestFirst() {
@@ -226,6 +237,57 @@ class GamePageControllerTests {
 	private static CatalogEntry entry(String id, String title, MissionStatus status, Long active) {
 		PlaythroughId playthrough = (active != null) ? new PlaythroughId(active) : null;
 		return new CatalogEntry(id, title, "Ένα κλειδωμένο αρχείο.", 45, 2, status, playthrough);
+	}
+
+	@Test
+	void playthroughPageShowsPuzzlesWithStatus() {
+		when(playthroughs.details(MARIA, new PlaythroughId(5))).thenReturn(PLAYTHROUGH);
+		PuzzleView book = new PuzzleView("book-title", "Ο σύγχρονος Προμηθέας",
+				"Ποιο έτος εκδόθηκε;", "book", "Το βιβλίο", PuzzleType.TEXT_ANSWER, PuzzleStatus.OPEN,
+				List.of(), List.of(), null, null, false, true);
+		PuzzleView archive = new PuzzleView("archive-1816", "Το Αρχείο του 1816", null, null, "",
+				PuzzleType.COMBINATION, PuzzleStatus.LOCKED, List.of(), List.of(), null, null,
+				true, false);
+		when(puzzles.puzzles(MARIA, new PlaythroughId(5))).thenReturn(List.of(book, archive));
+
+		assertThat(mvc.get().uri("/playthroughs/5").header(TestPlayerConfiguration.HEADER, "1"))
+			.hasStatusOk()
+			.bodyText()
+			.contains("Γρίφοι")
+			.contains("Ο σύγχρονος Προμηθέας")
+			.contains("Ποιο έτος εκδόθηκε;")
+			.contains("name=\"answer\"")
+			.contains("Κλειδωμένος");
+	}
+
+	@Test
+	void puzzleAttemptRedirectsBackWithMessage() {
+		PuzzleView book = new PuzzleView("book-title", "Ο σύγχρονος Προμηθέας", null, "book", "",
+				PuzzleType.TEXT_ANSWER, PuzzleStatus.SOLVED, List.of(), List.of(), null, null,
+				false, true);
+		AttemptResult solved = new AttemptResult(book, AttemptOutcome.Result.SOLVED, "Ο γρίφος λύθηκε!",
+				List.of("book-identity"), false);
+		when(puzzles.attempt(eq(MARIA), eq(new PlaythroughId(5)), eq("book-title"), any())).thenReturn(solved);
+
+		assertThat(mvc.post().uri("/playthroughs/5/puzzles/book-title/attempts")
+				.header(TestPlayerConfiguration.HEADER, "1")
+				.param("answer", "1818"))
+			.hasStatus(HttpStatus.FOUND)
+			.hasRedirectedUrl("/playthroughs/5")
+			.flash()
+			.containsEntry("message", "Ο γρίφος λύθηκε!");
+	}
+
+	@Test
+	void lockedPuzzleAttemptShowsError() {
+		when(puzzles.attempt(eq(MARIA), eq(new PlaythroughId(5)), eq("archive-1816"), any()))
+			.thenThrow(new ConflictException("Ο γρίφος είναι ακόμη κλειδωμένος."));
+
+		assertThat(mvc.post().uri("/playthroughs/5/puzzles/archive-1816/attempts")
+				.header(TestPlayerConfiguration.HEADER, "1"))
+			.hasStatus(HttpStatus.FOUND)
+			.flash()
+			.containsEntry("error", "Ο γρίφος είναι ακόμη κλειδωμένος.");
 	}
 
 }
