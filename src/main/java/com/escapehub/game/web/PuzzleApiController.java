@@ -60,13 +60,13 @@ class PuzzleApiController {
 
 	record PuzzleResponse(String id, String title, String prompt, String path, String type, String status,
 			List<PuzzleAction> actions, List<PuzzleField> fields, Integer contributors, String progress,
-			boolean completesMission, boolean supported) {
+			boolean completesMission, boolean supported, List<String> progressDescription) {
 
 		static PuzzleResponse of(PuzzleView puzzle) {
 			return new PuzzleResponse(puzzle.id(), puzzle.title(), puzzle.prompt(), puzzle.path(),
 					puzzle.type().name(), puzzle.status().name(), puzzle.actions(), puzzle.fields(),
 					puzzle.contributors(), puzzle.progress(), puzzle.completesMission(),
-					puzzle.supported());
+					puzzle.supported(), puzzle.progressDescription());
 		}
 
 	}

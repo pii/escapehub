@@ -1,5 +1,7 @@
 package com.escapehub.game.domain;
 
+import java.util.List;
+
 import com.escapehub.mission.domain.Puzzle;
 import com.escapehub.mission.domain.PuzzleType;
 import com.escapehub.user.PlayerId;
@@ -31,5 +33,16 @@ public interface PuzzleHandler {
 	 * @return το αποτέλεσμα και η νέα πρόοδος
 	 */
 	AttemptOutcome attempt(Puzzle puzzle, String progress, PlayerId player, PuzzleInput input);
+
+	/**
+	 * Η πρόοδος σε μορφή για τον παίκτη, μία γραμμή ανά στοιχείο (π.χ. τα βήματα που έγιναν). Η σελίδα του γρίφου
+	 * τη δείχνει δίπλα στη φόρμα. Η προεπιλογή είναι κενή λίστα, για τύπους χωρίς πρόοδο.
+	 *
+	 * @param puzzle ο γρίφος
+	 * @param progress η αποθηκευμένη πρόοδος, ή {@code null}
+	 */
+	default List<String> progressDescription(Puzzle puzzle, String progress) {
+		return List.of();
+	}
 
 }

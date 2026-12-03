@@ -314,3 +314,10 @@ select {
 	gap: 0.5rem;
 	align-items: center;
 }
+
+/* Γρίφοι SEQUENCE (#37) */
+
+.sequence-steps {
+	margin: 0 0 0.5rem;
+	padding-left: 1.5rem;
+}
