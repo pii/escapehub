@@ -2,7 +2,9 @@ package com.escapehub.game.web;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,11 +18,15 @@ import com.escapehub.common.ConflictException;
 import com.escapehub.common.ForbiddenException;
 import com.escapehub.common.NotFoundException;
 import com.escapehub.game.PlaythroughId;
+import com.escapehub.game.application.AttemptResult;
 import com.escapehub.game.application.EvidenceService;
 import com.escapehub.game.application.ExamineResult;
 import com.escapehub.game.application.PlaythroughDetails;
 import com.escapehub.game.application.PlaythroughService;
+import com.escapehub.game.application.PuzzleService;
 import com.escapehub.game.application.StartResult;
+import com.escapehub.game.domain.AttemptOutcome;
+import com.escapehub.game.domain.PuzzleInput;
 import com.escapehub.team.TeamId;
 import com.escapehub.team.application.TeamService;
 import com.escapehub.team.application.TeamSummary;
@@ -47,16 +53,22 @@ class GamePageController {
 
 	static final String ALREADY_IN_JOURNAL = "Το στοιχείο είναι ήδη στο ημερολόγιο.";
 
+	static final String FIELD_PREFIX = "field.";
+
 	private final PlaythroughService playthroughs;
 
 	private final TeamService teams;
 
 	private final EvidenceService evidence;
 
-	GamePageController(PlaythroughService playthroughs, TeamService teams, EvidenceService evidence) {
+	private final PuzzleService puzzles;
+
+	GamePageController(PlaythroughService playthroughs, TeamService teams, EvidenceService evidence,
+			PuzzleService puzzles) {
 		this.playthroughs = playthroughs;
 		this.teams = teams;
 		this.evidence = evidence;
+		this.puzzles = puzzles;
 	}
 
 	/**
@@ -121,6 +133,7 @@ class GamePageController {
 		model.addAttribute("startedAt", TIME.format(playthrough.startedAt()));
 		model.addAttribute("examinable", evidence.examinable(player, playthroughId));
 		model.addAttribute("journal", evidence.journal(player, playthroughId));
+		model.addAttribute("puzzles", puzzles.puzzles(player, playthroughId));
 		model.addAttribute("time", TIME);
 		return "game/playthrough";
 	}
@@ -134,6 +147,31 @@ class GamePageController {
 		try {
 			ExamineResult result = evidence.examine(player, playthroughId(id), evidenceId);
 			redirect.addFlashAttribute("message", result.added() ? ADDED : ALREADY_IN_JOURNAL);
+		}
+		catch (ConflictException ex) {
+			redirect.addFlashAttribute("error", ex.getMessage());
+		}
+		return "redirect:/playthroughs/" + id;
+	}
+
+	/**
+	 * Απόπειρα σε γρίφο από τη φόρμα του τύπου του. Τα πεδία της φόρμας: {@code answer}, {@code action}, και
+	 * {@code field.<id>} για τα πεδία ενός γρίφου {@code COMBINATION}.
+	 */
+	@PostMapping("/playthroughs/{id}/puzzles/{puzzleId}/attempts")
+	String attempt(@CurrentPlayer PlayerId player, @PathVariable long id, @PathVariable String puzzleId,
+			@RequestParam Map<String, String> form, RedirectAttributes redirect) {
+		Map<String, String> fields = new LinkedHashMap<>();
+		form.forEach((name, value) -> {
+			if (name.startsWith(FIELD_PREFIX)) {
+				fields.put(name.substring(FIELD_PREFIX.length()), value);
+			}
+		});
+		try {
+			AttemptResult result = puzzles.attempt(player, playthroughId(id), puzzleId,
+					new PuzzleInput(form.get("answer"), form.get("action"), fields));
+			boolean incorrect = result.result() == AttemptOutcome.Result.INCORRECT;
+			redirect.addFlashAttribute(incorrect ? "error" : "message", result.message());
 		}
 		catch (ConflictException ex) {
 			redirect.addFlashAttribute("error", ex.getMessage());

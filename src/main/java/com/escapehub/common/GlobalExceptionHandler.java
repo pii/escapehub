@@ -3,6 +3,8 @@ package com.escapehub.common;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -26,6 +28,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice(annotations = RestController.class)
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+	static final String CONCURRENT_CHANGE = "Ένας συμπαίκτης άλλαξε την ίδια στιγμή το ίδιο στοιχείο. "
+			+ "Δοκίμασε ξανά.";
+
 	@ExceptionHandler(NotFoundException.class)
 	ProblemDetail handleNotFound(NotFoundException ex) {
 		return problem(HttpStatus.NOT_FOUND, "Δεν βρέθηκε", ex.getMessage());
@@ -34,6 +39,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ConflictException.class)
 	ProblemDetail handleConflict(ConflictException ex) {
 		return problem(HttpStatus.CONFLICT, "Η ενέργεια δεν επιτρέπεται", ex.getMessage());
+	}
+
+	/**
+	 * Δύο μέλη της ομάδας άλλαξαν το ίδιο πράγμα την ίδια στιγμή (optimistic locking ή μοναδικό κλειδί).
+	 */
+	@ExceptionHandler({ OptimisticLockingFailureException.class, DataIntegrityViolationException.class })
+	ProblemDetail handleConcurrentChange(RuntimeException ex) {
+		return problem(HttpStatus.CONFLICT, "Ταυτόχρονη αλλαγή", CONCURRENT_CHANGE);
 	}
 
 	@ExceptionHandler(BadRequestException.class)

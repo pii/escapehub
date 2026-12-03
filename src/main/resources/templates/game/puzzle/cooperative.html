@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!--
+  Η φόρμα για γρίφους COOPERATIVE. Τη συμπληρώνει το #38.
+  Η φόρμα στέλνει POST στο /playthroughs/{id}/puzzles/{puzzleId}/attempts με τα πεδία:
+  answer, action, και field.<id> για τα πεδία ενός γρίφου COMBINATION (δες PuzzleInput).
+  Η απλή φόρμα παρακάτω είναι αφετηρία και μπορεί να αλλάξει.
+-->
+<html lang="el" xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="form(playthrough, puzzle)" class="puzzle-form" method="post"
+	  th:action="@{/playthroughs/{id}/puzzles/{puzzleId}/attempts(id=${playthrough.id().value()}, puzzleId=${puzzle.id()})}">
+		<label th:for="|answer-${puzzle.id()}|">Απάντηση</label>
+		<input th:id="|answer-${puzzle.id()}|" name="answer" type="text" required>
+		<button type="submit">Απάντηση</button>
+</form>
+</body>
+</html>
